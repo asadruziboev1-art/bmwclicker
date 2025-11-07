@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>BMW Clicker Full</title>
+<style>
+body { font-family:'Verdana'; text-align:center; background:#000; color:white; transition: background 0.5s; }
+h1{ font-size:40px; margin-bottom:10px;}
+#score, #level{ font-size:28px; display:flex; justify-content:center; align-items:center; gap:10px;}
+#score img{width:60px;height:60px;}
+button{padding:8px 12px;margin:5px;border:none;border-radius:6px;cursor:pointer;background:#111;color:white;transition:0.1s;}
+button:hover{transform:scale(1.1);}
+#windows div{display:none; margin-top:10px;}
+#buttons,#shop,#promocodes,#admin{display:flex; flex-wrap:wrap; justify-content:center; margin-top:10px;}
+input, select{padding:5px;margin:5px;border-radius:5px;border:none;}
+.shopBtn img{width:50px;height:50px; display:block; margin-bottom:5px;}
+</style>
+</head>
+<body>
+
+<h1>BMW Clicker</h1>
+<div id="level">Уровень: 1</div>
+<div id="score"><img id="carLogo" src="https://upload.wikimedia.org/wikipedia/commons/4/44/BMW.svg">0</div>
+
+<div id="buttons">
+  <button id="clickBtn">Клик!</button>
+  <button id="openShop">Shop</button>
+  <button id="openPromo">Promocodes</button>
+</div>
+
+<div id="windows">
+  <div id="shop">
+    <h3>Магазин автомобилей</h3>
+    <button class="buyCar shopBtn" data-name="Mercedes" data-cost="500" data-type="coins" data-logo="https://upload.wikimedia.org/wikipedia/commons/4/44/BMW.svg" data-bg="#001f3f"><img src="https://upload.wikimedia.org/wikipedia/commons/4/44/BMW.svg">Mercedes - 500 BMW</button>
+    <button class="buyCar shopBtn" data-name="Porsche" data-cost="1000" data-type="coins" data-logo="https://upload.wikimedia.org/wikipedia/commons/3/34/Porsche_Logo.svg" data-bg="#111111"><img src="https://upload.wikimedia.org/wikipedia/commons/3/34/Porsche_Logo.svg">Porsche - 1000 BMW</button>
+    <button class="buyCar shopBtn" data-name="Lamborghini" data-cost="2000" data-type="level" data-logo="https://upload.wikimedia.org/wikipedia/commons/5/5f/Lamborghini_logo.svg" data-bg="#222222"><img src="https://upload.wikimedia.org/wikipedia/commons/5/5f/Lamborghini_logo.svg">Lamborghini - 2000 BMW</button>
+    <button class="buyCar shopBtn" data-name="Bugatti" data-cost="9999999" data-type="both" data-logo="https://upload.wikimedia.org/wikipedia/commons/0/0b/Bugatti_logo.svg" data-bg="#440000"><img src="https://upload.wikimedia.org/wikipedia/commons/0/0b/Bugatti_logo.svg">Bugatti - 9999999 BMW</button>
+    <button onclick="closeWindow('shop')">Закрыть</button>
+  </div>
+
+  <div id="promocodes">
+    <h3>Промокоды</h3>
+    <input type="text" id="promoInput" placeholder="Введите промокод">
+    <button id="applyPromo">Активировать</button>
+    <button onclick="closeWindow('promocodes')">Закрыть</button>
+  </div>
+
+  <div id="admin">
+    <h3>Admin Panel</h3>
+    <input type="number" id="adminCoins" placeholder="BMW Coins">
+    <input type="number" id="adminLevel" placeholder="Уровни">
+    <button id="adminApply">Начислить</button>
+    <input type="text" id="adminPromo" placeholder="Создать промокод">
+    <select id="promoType" disabled>
+      <option value="">Выберите тип бонуса</option>
+      <option value="coins">BMW Coins</option>
+      <option value="level">Level</option>
+      <option value="both">Coins + Level</option>
+    </select>
+    <button id="createPromo">Создать промокод</button>
+    <button onclick="closeWindow('admin')">Закрыть</button>
+    <div id="promoInfo"></div>
+  </div>
+</div>
+
+<script>
+let score=0, clickPower=1, autoClickPower=0, level=1;
+let promoCodes={}, adminUnlocked=false;
+let purchasedCars=[];
+let activeType='coins', activeLogo='https://upload.wikimedia.org/wikipedia/commons/4/44/BMW.svg', activeBg='#000';
+
+// Загрузка
+function loadGame(){
+  const save=JSON.parse(localStorage.getItem('bmwClickerFull'));
+  if(save){
+    score=save.score||0; clickPower=save.clickPower||1; autoClickPower=save.autoClickPower||0;
+    level=save.level||1; promoCodes=save.promoCodes||{}; adminUnlocked=save.adminUnlocked||false;
+    purchasedCars=save.purchasedCars||[]; activeType=save.activeType||'coins';
+    activeLogo=save.activeLogo||'https://upload.wikimedia.org/wikipedia/commons/4/44/BMW.svg';
+    activeBg=save.activeBg||'#000'; document.body.style.background=activeBg;
+  }
+  if(adminUnlocked) document.getElementById('admin').style.display='flex';
+  updateCarLogo(); updatePromoType();
+}
+function saveGame(){localStorage.setItem('bmwClickerFull', JSON.stringify({score, clickPower, autoClickPower, level, promoCodes, adminUnlocked, purchasedCars, activeType, activeLogo, activeBg}));}
+loadGame();
+
+// Отображение
+const scoreDisplay=document.getElementById('score');
+const levelDisplay=document.getElementById('level');
+function updateScore(){scoreDisplay.innerHTML=`<img id="carLogo" src="${activeLogo}">${score}`;}
+function updateLevel(){const newLevel=Math.floor(score/100)+1;if(newLevel>level){level=newLevel; clickPower+=1;} levelDisplay.textContent=`Уровень: ${level}`;}
+function updateCarLogo(){document.getElementById('carLogo').src=activeLogo;}
+
+// Клик
+document.getElementById('clickBtn').addEventListener('click',()=>{score+=clickPower; updateScore(); updateLevel(); saveGame();});
+
+// Shop
+document.getElementById('openShop').addEventListener('click',()=>{openWindow('shop');});
+document.querySelectorAll('.buyCar').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const cost=parseInt(btn.dataset.cost);
+    const name=btn.dataset.name;
+    const type=btn.dataset.type;
+    const logo=btn.dataset.logo;
+    const bg=btn.dataset.bg;
+    if(score>=cost){
+      score-=cost; updateScore(); saveGame();
+      purchasedCars.push(name); activeType=type; activeLogo=logo; activeBg=bg;
+      document.body.style.background=activeBg; updateCarLogo(); updatePromoType();
+      alert(`${name} куплен!`);
+    } else alert(`Недостаточно BMW для ${name}`);
+  });
+});
+
+// Promocodes
+document.getElementById('openPromo').addEventListener('click',()=>{openWindow('promocodes');});
+document.getElementById('applyPromo').addEventListener('click',()=>{
+  const code=document.getElementById('promoInput').value.trim();
+  if(code==='adminpanelbmwclicker'){adminUnlocked=true; document.getElementById('admin').style.display='flex'; alert('Admin Panel активирована!'); updatePromoType();}
+  else if(promoCodes[code]){
+    score += promoCodes[code].coins||0;
+    level += promoCodes[code].level||0;
+    updateScore(); updateLevel(); saveGame();
+    alert('Промокод активирован!');
+  }
+  else alert('Неверный промокод!');
+});
+
+// Admin Panel
+document.getElementById('adminApply').addEventListener('click',()=>{
+  const coins=parseInt(document.getElementById('adminCoins').value)||0;
+  const lvl=parseInt(document.getElementById('adminLevel').value)||0;
+  score+=coins; level+=lvl; updateScore(); updateLevel(); saveGame();
+});
+document.getElementById('createPromo').addEventListener('click',()=>{
+  const code=document.getElementById('adminPromo').value.trim();
+  const type=document.getElementById('promoType').value;
+  if(!code){alert('Введите код!'); return;}
+  if(!type){alert('Сначала купите машину!'); return;}
+  let coins=parseInt(document.getElementById('adminCoins').value)||0;
+  let lvl=parseInt(document.getElementById('adminLevel').value)||0;
+  promoCodes[code]={coins:coins, level: lvl};
+  saveGame();
+  alert(`Промокод ${code} создан с ${coins} монет и ${lvl} уровней!`);
+});
+
+// Динамическая настройка типа промокода
+function updatePromoType(){
+  const select=document.getElementById('promoType');
+  if(purchasedCars.length===0){select.disabled=true; select.value=''; return;}
+  select.disabled=false; select.value=activeType;
+}
+
+// Окна
+function openWindow(id){document.getElementById(id).style.display='flex';}
+function closeWindow(id){document.getElementById(id).style.display='none';}
+
+// Автокликер
+setInterval(()=>{score+=autoClickPower; updateScore(); updateLevel(); saveGame();},1000);
+</script>
+</body>
+</html>
